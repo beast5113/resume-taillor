@@ -42,7 +42,34 @@ export async function deleteFileFromDrive(fileId: string): Promise<void> {
   await drive.files.delete({ fileId });
 }
 
+/**
+ * Google answers `invalid_grant` when GOOGLE_REFRESH_TOKEN has expired or been
+ * revoked - every 7 days if the OAuth app is External and still in "Testing".
+ * Code can't recover from that, so name the fix instead of passing on the bare
+ * OAuth error code.
+ */
+function explainDriveAuthError(err: unknown): unknown {
+  const e = err as { message?: string; response?: { data?: { error?: string } } };
+  const isInvalidGrant = e?.response?.data?.error === "invalid_grant" || /invalid_grant/i.test(e?.message ?? "");
+  if (!isInvalidGrant) return err;
+  return new Error(
+    "Google Drive authorization expired (invalid_grant): GOOGLE_REFRESH_TOKEN is expired or revoked. " +
+      "Generate a new one with scripts/get-refresh-token.mjs, update the server's environment and redeploy."
+  );
+}
+
 export async function uploadResumeToDrive(
+  buffer: Buffer,
+  filename: string
+): Promise<{ fileId: string; driveLink: string }> {
+  try {
+    return await uploadResumeToDriveUnchecked(buffer, filename);
+  } catch (err) {
+    throw explainDriveAuthError(err);
+  }
+}
+
+async function uploadResumeToDriveUnchecked(
   buffer: Buffer,
   filename: string
 ): Promise<{ fileId: string; driveLink: string }> {
