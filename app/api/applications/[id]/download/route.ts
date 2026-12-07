@@ -1,15 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { requireSession } from "@/lib/auth";
+// Bearer token or web cookie: the browser extensions call this with their token.
+import { requireAnyAuth } from "@/lib/auth";
 import { canAccessApplication } from "@/lib/access";
 import { downloadResumeFromDrive } from "@/lib/googleDrive";
 
 export async function GET(
-  _: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session || !(await canAccessApplication(session, id))) return NextResponse.json({ message: "Not found" }, { status: 404 });
   const { data, error } = await supabase
     .from("applications")

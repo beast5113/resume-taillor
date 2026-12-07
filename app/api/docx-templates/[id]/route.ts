@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { requireSession } from "@/lib/auth";
+// Bearer token or web cookie: the browser extensions call this with their token.
+import { requireAnyAuth } from "@/lib/auth";
 import { canManageOwned, canUseTemplate } from "@/lib/access";
 
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session || !(await canUseTemplate(session, id)))
     return NextResponse.json({ message: "Template not found" }, { status: 404 });
   const { data, error } = await supabase
@@ -20,7 +21,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session || !(await canManageOwned(session, "docx_templates", id)))
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   const body = await request.json().catch(() => null);
@@ -47,9 +48,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   return NextResponse.json(data);
 }
 
-export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session || !(await canManageOwned(session, "docx_templates", id)))
     return NextResponse.json({ message: "Forbidden" }, { status: 403 });
   const { data, error } = await supabase

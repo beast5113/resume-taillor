@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { requireSession } from "@/lib/auth";
+// Bearer token or web cookie: the browser extensions call this with their token.
+import { requireAnyAuth } from "@/lib/auth";
 import { isAdminRole, accessibleApplicationIds, visibleTeamUserIds } from "@/lib/access";
 import { deleteFileFromDrive } from "@/lib/googleDrive";
 import { STATUSES_THAT_CLEAR_RESUME, resumeClearingFields } from "@/lib/applicationResumeCleanup";
@@ -8,7 +9,7 @@ import { STATUSES_THAT_CLEAR_RESUME, resumeClearingFields } from "@/lib/applicat
 const ALLOWED_STATUSES = ["pending", "completed", "failed"];
 
 export async function PATCH(request: NextRequest) {
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const body = await request.json();
@@ -37,7 +38,10 @@ export async function PATCH(request: NextRequest) {
 
   const updatePayload: Record<string, string | null> = {};
   if (pipeline_status) updatePayload.pipeline_status = pipeline_status;
-  if (status) updatePayload.status = status;
+  if (status) {
+    updatePayload.status = status;
+    updatePayload.autogen_claimed_at = null; // status here is never "generating" - drop any AutoGen claim
+  }
   if (created_by) updatePayload.created_by = created_by;
 
   if (status && STATUSES_THAT_CLEAR_RESUME.includes(status)) {
@@ -54,7 +58,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const body = await request.json().catch(() => null);

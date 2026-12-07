@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { requireSession } from "@/lib/auth";
+// Bearer token or web cookie: the browser extensions call this with their token.
+import { requireAnyAuth } from "@/lib/auth";
 import { canAccessApplication } from "@/lib/access";
 import { deleteFileFromDrive } from "@/lib/googleDrive";
 import { STATUSES_THAT_CLEAR_RESUME, resumeClearingFields } from "@/lib/applicationResumeCleanup";
 
 export async function GET(
-  _: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session || !(await canAccessApplication(session, id))) return NextResponse.json({ message: "Not found" }, { status: 404 });
   const { data, error } = await supabase
     .from("applications")
@@ -28,7 +29,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session || !(await canAccessApplication(session, id))) return NextResponse.json({ message: "Not found" }, { status: 404 });
   const body = await request.json();
 
@@ -47,6 +48,12 @@ export async function PATCH(
   if (typeof update.status === "string" && STATUSES_THAT_CLEAR_RESUME.includes(update.status)) {
     Object.assign(update, await resumeClearingFields([id]));
   }
+  // Moving a row out of "generating" (e.g. the AutoGen extension releasing a
+  // claim it couldn't finish) also drops the claim stamp, so it's cleanly
+  // claimable again instead of looking half-claimed.
+  if (typeof update.status === "string" && update.status !== "generating") {
+    update.autogen_claimed_at = null;
+  }
 
   const { data, error } = await supabase
     .from("applications")
@@ -60,11 +67,11 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session || !(await canAccessApplication(session, id))) return NextResponse.json({ message: "Not found" }, { status: 404 });
 
   const { data: app } = await supabase

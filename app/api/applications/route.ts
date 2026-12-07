@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { requireSession } from "@/lib/auth";
+// Bearer token or web cookie: the browser extensions call this with their token.
+import { requireAnyAuth } from "@/lib/auth";
 import { scopeApps, applicationFilter } from "@/lib/access";
 
 const PAGE_SIZE = 20;
 
 export async function GET(request: NextRequest) {
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   const sp = request.nextUrl.searchParams;
 

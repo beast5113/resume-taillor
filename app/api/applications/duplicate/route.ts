@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { requireSession } from "@/lib/auth";
+// Bearer token or web cookie: the browser extensions call this with their token.
+import { requireAnyAuth } from "@/lib/auth";
 import { canSeeProfile, canUseTemplate, accessibleApplicationIds } from "@/lib/access";
 
 /** Clones the selected applications' job (URL, role, company, JD, board,
@@ -9,7 +10,7 @@ import { canSeeProfile, canUseTemplate, accessibleApplicationIds } from "@/lib/a
  * Each copy lands as a fresh "pending" / "saved" application owned by the
  * caller - no resume, Drive file, recruiter or meeting data is carried over. */
 export async function POST(request: NextRequest) {
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const body = await request.json().catch(() => null);

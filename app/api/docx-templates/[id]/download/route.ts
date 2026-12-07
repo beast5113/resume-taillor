@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { requireSession } from "@/lib/auth";
+// Bearer token or web cookie: the browser extensions call this with their token.
+import { requireAnyAuth } from "@/lib/auth";
 import { canUseTemplate } from "@/lib/access";
 
 export async function GET(
-  _req: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  const session = await requireSession();
+  const session = await requireAnyAuth(request);
   if (!session || !(await canUseTemplate(session, id)))
     return NextResponse.json({ message: "Template not found" }, { status: 404 });
 

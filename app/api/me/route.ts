@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
-import { requireSession } from "@/lib/auth";
+import { NextRequest, NextResponse } from "next/server";
+// Bearer token or web cookie: the browser extensions call this with their token.
+import { requireAnyAuth } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 
-export async function GET() {
-  const session = await requireSession();
+export async function GET(request: NextRequest) {
+  const session = await requireAnyAuth(request);
   if (!session) return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
 
   const { data } = await supabase
