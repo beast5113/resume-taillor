@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -14,7 +13,6 @@ import {
   Users,
   Hammer,
   PackageCheck,
-  MessagesSquare,
 } from "lucide-react";
 import { logout } from "@/app/actions/logout";
 import { Button } from "@/components/ui/button";
@@ -24,7 +22,6 @@ const ALL_NAV = [
   { href: "/dashboard",    label: "Dashboard",    icon: LayoutDashboard, roles: ["super_admin", "admin"] },
   { href: "/job-board",    label: "Job Board",    icon: Kanban,          roles: ["super_admin", "admin"] },
   { href: "/applications", label: "Applications", icon: Briefcase,       roles: ["super_admin", "admin", "assistant"] },
-  { href: "/chat",         label: "Chat",         icon: MessagesSquare,  roles: ["super_admin", "admin", "assistant"] },
   { href: "/prompts",      label: "Prompts",      icon: MessageSquare,   roles: ["super_admin", "admin"] },
   { href: "/templates",    label: "Templates",    icon: LayoutTemplate,  roles: ["super_admin", "admin"] },
   { href: "/builder",       label: "Builder",       icon: Hammer,          roles: ["super_admin", "admin"] },
@@ -41,26 +38,6 @@ interface SidebarProps {
 export default function Sidebar({ role, userName }: SidebarProps) {
   const pathname = usePathname();
   const nav = ALL_NAV.filter((item) => item.roles.includes(role));
-
-  // Unread chat badge — polled, and refreshed whenever the route changes.
-  const [unread, setUnread] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    const load = () =>
-      fetch("/api/chat/unread")
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => { if (alive && d) setUnread(d.total ?? 0); })
-        .catch(() => {});
-    load();
-    const t = window.setInterval(load, 10000);
-    const onLive = (e: Event) => setUnread(Number((e as CustomEvent).detail) || 0);
-    window.addEventListener("hexninja:chat-unread", onLive);
-    return () => {
-      alive = false;
-      window.clearInterval(t);
-      window.removeEventListener("hexninja:chat-unread", onLive);
-    };
-  }, [pathname]);
 
   return (
     <aside className="relative w-56 shrink-0 bg-sidebar flex flex-col border-r border-sidebar-border">
@@ -108,22 +85,8 @@ export default function Sidebar({ role, userName }: SidebarProps) {
                 }`}
               >
                 <Icon size={15} strokeWidth={2} />
-                {href === "/chat" && unread > 0 && (
-                  <span className="absolute top-1.5 left-8 flex size-2">
-                    <span className="absolute inline-flex size-full rounded-full bg-red-500 opacity-75 animate-ping" />
-                    <span className="relative inline-flex size-2 rounded-full bg-red-500 ring-2 ring-sidebar" />
-                  </span>
-                )}
               </span>
               {label}
-              {href === "/chat" && unread > 0 && (
-                <span
-                  title={`${unread} unread message${unread === 1 ? "" : "s"}`}
-                  className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-red-500 text-[10px] font-semibold text-white flex items-center justify-center shadow-[0_0_12px_rgb(239_68_68/0.55)]"
-                >
-                  {unread > 99 ? "99+" : unread}
-                </span>
-              )}
             </Link>
           );
         })}
